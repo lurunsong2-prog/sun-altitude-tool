@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>太阳高度角交互展示 | 天文可视化工具</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0b2b3b 0%, #1a4a5f 100%);
+            font-family: 'Segoe UI', 'Roboto', 'Poppins', 'Noto Sans', system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .tool-container {
+            max-width: 1400px;
+            width: 100%;
+            background: rgba(22, 34, 48, 0.75);
+            backdrop-filter: blur(4px);
+            border-radius: 3rem;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.1);
+            padding: 1.5rem;
+        }
+
+        .dashboard {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+        }
+
+        .control-panel {
+            flex: 1;
+            min-width: 260px;
+            background: rgba(10, 20, 28, 0.7);
+            border-radius: 2rem;
+            padding: 1.6rem 1.4rem;
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 215, 150, 0.3);
+        }
+
+        .viz-panel {
+            flex: 3;
+            min-width: 360px;
+            background: rgba(0, 0, 0, 0.35);
+            border-radius: 2rem;
+            padding: 0.8rem;
+            backdrop-filter: blur(4px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border: 1px solid rgba(255, 220, 150, 0.2);
+        }
+
+        .param-group {
+            margin-bottom: 1.8rem;
+        }
+        .param-group label {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            color: #ffefcf;
+            font-weight: 500;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+        .param-group .value-display {
+            color: #f9b953;
+            font-weight: 600;
+            background: #1e2f3a;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+        input[type="range"] {
+            width: 100%;
+            height: 5px;
+            -webkit-appearance: none;
+            background: #2d5f73;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffbc6e;
+            cursor: pointer;
+            box-shadow: 0 0 6px #ffb347;
+            border: none;
+        }
+        .latitude-hint {
+            font-size: 0.7rem;
+            color: #b9d2e0;
+            margin-top: 4px;
+            text-align: right;
+        }
+
+        .stats {
+            background: #0a181fcc;
+            border-radius: 1.5rem;
+            padding: 1rem;
+            margin-top: 1rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            border: 1px solid #ffda99a0;
+        }
+        .stat-card {
+            background: #1f3e48;
+            border-radius: 1.2rem;
+            padding: 10px 8px;
+            text-align: center;
+        }
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: #bdd4df;
+        }
+        .stat-value {
+            font-size: 1.7rem;
+            font-weight: 800;
+            color: #ffd966;
+            line-height: 1.2;
+        }
+        .unit {
+            font-size: 0.8rem;
+            color: #c5e0ec;
+        }
+        .sun-status {
+            grid-column: span 2;
+            background: #14323e;
+            border-radius: 2rem;
+            padding: 6px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            text-align: center;
+            color: #ffde9c;
+        }
+
+        .canvas-wrapper {
+            background: radial-gradient(circle at 20% 30%, #193c47, #07161f);
+            border-radius: 2rem;
+            padding: 0.4rem;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.5), 0 10px 20px rgba(0,0,0,0.3);
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+        canvas {
+            display: block;
+            border-radius: 1.5rem;
+            width: 100%;
+            height: auto;
+            max-width: 100%;
+            background: radial-gradient(ellipse at top, #1f5568, #08212b);
+        }
+
+        .diagram-caption {
+            color: #eef5fa;
+            font-size: 0.8rem;
+            line-height: 1.5;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.65);
+            border-radius: 2rem;
+            padding: 10px 18px;
+            width: auto;
+            max-width: 95%;
+            margin: 0.8rem auto 0;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 220, 150, 0.4);
+        }
+
+        /* 打赏区域样式 - 完全居中显示 */
+        .donate-section {
+            width: 100%;
+            margin-top: 1rem;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 1.5rem;
+            padding: 0.8rem;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 200, 100, 0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .donate-btn {
+            background: rgba(255, 200, 100, 0.2);
+            border: 1px solid rgba(255, 200, 100, 0.6);
+            padding: 8px 24px;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #ffeaac;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(4px);
+            margin-bottom: 12px;
+        }
+        .donate-btn:hover {
+            background: rgba(255, 200, 100, 0.4);
+            border-color: #ffc857;
+            color: #fff2cf;
+            transform: scale(0.98);
+        }
+        .qrcode-container {
+            transition: all 0.3s ease;
+            display: none;
+            text-align: center;
+        }
+        .qrcode-container.show {
+            display: block;
+        }
+        .qrcode-container img {
+            width: 150px;
+            height: auto;
+            border-radius: 1rem;
+            background: white;
+            padding: 8px;
+            margin: 0 auto;
+            display: block;
+        }
+        .qrcode-container p {
+            color: #ffde9c;
+            font-size: 0.75rem;
+            margin-top: 8px;
+        }
+
+        button.reset-btn {
+            background: #ffaa44cc;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 40px;
+            font-weight: bold;
+            color: #1f2f38;
+            margin-top: 12px;
+            width: 100%;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 0.8rem;
+        }
+        button.reset-btn:hover {
+            background: #ffbc6e;
+            transform: scale(0.98);
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #6f9faf;
+            margin-top: 1rem;
+            line-height: 1.6;
+        }
+        .footer-credit {
+            font-size: 0.7rem;
+            color: #8ab3c0;
+            margin-top: 4px;
+        }
+        @media (max-width: 780px) {
+            .dashboard { flex-direction: column; }
+            .stat-value { font-size: 1.3rem; }
+            .qrcode-container img { width: 120px; }
+            .donate-btn { padding: 6px 20px; font-size: 0.85rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="tool-container">
+    <div class="dashboard">
+        <div class="control-panel">
+            <h2 style="margin:0 0 0.5rem 0; color:#ffe2aa; font-weight:500;">🌞 太阳高度角 · 模拟器</h2>
+            <p style="font-size:0.75rem; color:#c2dfed; margin-bottom:1.4rem;">纬度 | 日期 | 时刻 → 动态计算仰角 & 方位</p>
+
+            <div class="param-group">
+                <label>📍 地理纬度 <span id="latVal" class="value-display">40.0°</span></label>
+                <input type="range" id="latitudeSlider" min="-90" max="90" step="1" value="40">
+                <div class="latitude-hint">北半球为正，南半球为负</div>
+            </div>
+
+            <div class="param-group">
+                <label>📅 日期 (日序/节气) <span id="dateLabel" class="value-display">6月21日 (夏至附近)</span></label>
+                <input type="range" id="daySlider" min="1" max="365" step="1" value="172">
+                <div class="latitude-hint">1月1日 = 第1天，展示太阳赤纬变化</div>
+            </div>
+
+            <div class="param-group">
+                <label>⏱️ 地方时 <span id="timeLabel" class="value-display">12:00</span></label>
+                <input type="range" id="hourSlider" min="0" max="23.9" step="0.1" value="12">
+                <div class="latitude-hint">正午12时太阳高度角最大</div>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-label">太阳高度角</div>
+                    <div class="stat-value"><span id="elevAngle">--</span><span class="unit">°</span></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">方位角</div>
+                    <div class="stat-value"><span id="azimuthAngle">--</span><span class="unit">°</span></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">太阳赤纬</div>
+                    <div class="stat-value"><span id="declination">--</span><span class="unit">°</span></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">正午最大高度</div>
+                    <div class="stat-value"><span id="maxNoonAlt">--</span><span class="unit">°</span></div>
+                </div>
+                <div class="sun-status" id="sunStatusText">🌅 太阳位于地平线上</div>
+            </div>
+            <button class="reset-btn" id="resetBtn">⟳ 重置至春分正午 (3月21日前后)</button>
+        </div>
+
+        <div class="viz-panel">
+            <div class="canvas-wrapper">
+                <canvas id="sunCanvas" width="800" height="600" style="width:100%; height:auto; aspect-ratio:800/600"></canvas>
+            </div>
+            <div class="diagram-caption">
+                🌟 侧视示意图：观察者位于地平线上，太阳光线与地平线夹角 = 高度角<br>
+                ⚡ 太阳东升西落：左侧（东）→ 头顶 → 右侧（西），方位角决定水平位置
+            </div>
+            
+            <!-- 打赏区域：完全居中显示 -->
+            <div class="donate-section">
+                <button class="donate-btn" id="toggleQrBtn">🎁 支持作者 · 请我喝咖啡</button>
+                <div id="qrcodeBox" class="qrcode-container">
+                    <!-- 本地图片路径：请确保 QR_code.jpg 与 index.html 在同一文件夹中 -->
+                    <img id="qrcodeImg" src="QR_code.jpg" alt="打赏二维码">
+                    <p>长按识别二维码，感谢支持~</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <footer>
+        基于天文几何公式：sin(h)=sinφ·sinδ+cosφ·cosδ·cosω | 实时计算太阳高度角与方位角
+        <div class="footer-credit">工具制作人：照相的松鼠叔 小红书ID：331375639.</div>
+    </footer>
+</div>
+
+<script>
+    (function(){
+        // DOM 元素
+        const latSlider = document.getElementById('latitudeSlider');
+        const latVal = document.getElementById('latVal');
+        const daySlider = document.getElementById('daySlider');
+        const dateLabel = document.getElementById('dateLabel');
+        const hourSlider = document.getElementById('hourSlider');
+        const timeLabel = document.getElementById('timeLabel');
+        const elevSpan = document.getElementById('elevAngle');
+        const azimuthSpan = document.getElementById('azimuthAngle');
+        const declinationSpan = document.getElementById('declination');
+        const maxNoonSpan = document.getElementById('maxNoonAlt');
+        const sunStatusSpan = document.getElementById('sunStatusText');
+        const resetBtn = document.getElementById('resetBtn');
+        const canvas = document.getElementById('sunCanvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = 800;
+        canvas.height = 600;
+
+        // 打赏区域控制：点击按钮切换二维码显示/隐藏
+        const toggleBtn = document.getElementById('toggleQrBtn');
+        const qrBox = document.getElementById('qrcodeBox');
+        toggleBtn.addEventListener('click', () => {
+            qrBox.classList.toggle('show');
+        });
+        // 默认不显示二维码
+        qrBox.classList.remove('show');
+        
+        // 图片路径已在 HTML 中直接使用 QR_code.jpg，无需额外修改
+        
+        function degToRad(deg) { return deg * Math.PI / 180; }
+        function radToDeg(rad) { return rad * 180 / Math.PI; }
+
+        // 太阳赤纬 (日序 1~365)
+        function getDeclination(dayOfYear) {
+            const N = dayOfYear - 1;
+            const radAngle = (2 * Math.PI / 365) * (N + 10);
+            return -23.45 * Math.cos(radAngle);
+        }
+
+        // 太阳高度角
+        function getSolarElevation(latDeg, decDeg, hourAngleDeg) {
+            const latRad = degToRad(latDeg);
+            const decRad = degToRad(decDeg);
+            const haRad = degToRad(hourAngleDeg);
+            const sinElev = Math.sin(latRad) * Math.sin(decRad) + 
+                            Math.cos(latRad) * Math.cos(decRad) * Math.cos(haRad);
+            const clamped = Math.min(1, Math.max(-1, sinElev));
+            return radToDeg(Math.asin(clamped));
+        }
+
+        // 太阳方位角 (从北顺时针)
+        function getAzimuth(latDeg, decDeg, hourAngleDeg, elevDeg) {
+            const latRad = degToRad(latDeg);
+            const decRad = degToRad(decDeg);
+            const haRad = degToRad(hourAngleDeg);
+            const elevRad = degToRad(elevDeg);
+            const cosAz = (Math.sin(decRad) - Math.sin(latRad) * Math.sin(elevRad)) / (Math.cos(latRad) * Math.cos(elevRad));
+            const sinAz = -Math.cos(decRad) * Math.sin(haRad) / Math.cos(elevRad);
+            let azRad = Math.atan2(sinAz, cosAz);
+            let azDeg = radToDeg(azRad);
+            return azDeg < 0 ? azDeg + 360 : azDeg;
+        }
+
+        function getNoonElevation(latDeg, decDeg) {
+            return getSolarElevation(latDeg, decDeg, 0);
+        }
+
+        function getDateFromDayOfYear(dayNum) {
+            const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+            let month = 0, dayCount = dayNum;
+            for(let i=0; i<daysInMonth.length; i++) {
+                if(dayCount <= daysInMonth[i]) { month = i+1; break; }
+                dayCount -= daysInMonth[i];
+            }
+            let seasonHint = "";
+            if((month===3 && dayCount>=20) || (month===4 && dayCount<=4)) seasonHint = "春分附近";
+            else if((month===6 && dayCount>=21) || (month===7 && dayCount<=6)) seasonHint = "夏至附近";
+            else if((month===9 && dayCount>=23) || (month===10 && dayCount<=8)) seasonHint = "秋分附近";
+            else if((month===12 && dayCount>=21) || (month===1 && dayCount<=5)) seasonHint = "冬至附近";
+            return `${month}月${dayCount}日 ${seasonHint}`;
+        }
+
+        let currentLat = 40;
+        let currentDay = 172;
+        let currentHour = 12.0;
+
+        function updateAll() {
+            const lat = currentLat;
+            const day = currentDay;
+            const hour = currentHour;
+            
+            const decDeg = getDeclination(day);
+            const hourAngle = (hour - 12) * 15;
+            const elevation = getSolarElevation(lat, decDeg, hourAngle);
+            let azimuth = getAzimuth(lat, decDeg, hourAngle, elevation);
+            if (isNaN(azimuth)) azimuth = 0;
+            const noonElev = getNoonElevation(lat, decDeg);
+            
+            latVal.innerText = lat.toFixed(1) + "°";
+            elevSpan.innerText = elevation.toFixed(1);
+            azimuthSpan.innerText = azimuth.toFixed(0);
+            declinationSpan.innerText = decDeg.toFixed(2);
+            maxNoonSpan.innerText = noonElev.toFixed(1);
+            
+            const dateStr = getDateFromDayOfYear(day);
+            dateLabel.innerText = `${dateStr} (第${day}天)`;
+            
+            const hourInt = Math.floor(hour);
+            const minuteInt = Math.floor((hour - hourInt) * 60);
+            timeLabel.innerText = `${hourInt.toString().padStart(2,'0')}:${minuteInt.toString().padStart(2,'0')}`;
+            
+            if(elevation > 0) {
+                sunStatusSpan.innerHTML = "☀️ 太阳在地平线上 · 白昼 · 高度角 " + elevation.toFixed(1) + "°";
+                sunStatusSpan.style.background = "#1f5e44aa";
+            } else if(elevation === 0) {
+                sunStatusSpan.innerHTML = "🌄 太阳位于地平线 · 日出/日落时刻";
+            } else {
+                sunStatusSpan.innerHTML = "🌙 太阳在地平线下 · 夜晚 · 高度角 " + elevation.toFixed(1) + "°";
+                sunStatusSpan.style.background = "#0a2a33aa";
+            }
+            
+            drawCanvas(elevation, azimuth, lat, decDeg, hourAngle);
+        }
+        
+        // 绘制侧视图
+        function drawCanvas(elevDeg, azDeg, latDeg, decDeg, hourAngleDeg) {
+            if (!ctx) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const observerX = canvas.width / 2;
+            const observerY = canvas.height * 0.72;
+            const horizonY = observerY;
+            
+            // 天空与地面
+            const gradSky = ctx.createLinearGradient(0, 0, 0, horizonY-40);
+            gradSky.addColorStop(0, "#ffd89b");
+            gradSky.addColorStop(0.5, "#f9c77e");
+            gradSky.addColorStop(1, "#c1e2f0");
+            ctx.fillStyle = gradSky;
+            ctx.fillRect(0, 0, canvas.width, horizonY-5);
+            ctx.fillStyle = "#5f4c3b";
+            ctx.fillRect(0, horizonY-5, canvas.width, canvas.height - horizonY + 5);
+            ctx.fillStyle = "#3e2a21";
+            ctx.fillRect(0, horizonY+2, canvas.width, 8);
+            
+            // 地平线
+            ctx.beginPath();
+            ctx.moveTo(0, horizonY);
+            ctx.lineTo(canvas.width, horizonY);
+            ctx.strokeStyle = "#f9e0a0";
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, horizonY+1);
+            ctx.lineTo(canvas.width, horizonY+1);
+            ctx.strokeStyle = "#b87c4f";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            
+            // 小人图标
+            ctx.save();
+            ctx.font = "32px 'Segoe UI Emoji'";
+            ctx.fillStyle = "#e0c8a0";
+            ctx.fillText("🚶‍♂️", observerX-16, observerY-8);
+            ctx.fillStyle = "#7f5e48";
+            ctx.font = "20px 'Segoe UI Emoji'";
+            ctx.fillText("⬤", observerX-6, observerY+6);
+            ctx.restore();
+            
+            // 根据高度角计算太阳垂直位置
+            const maxHeight = 180;
+            let verticalOffset = 0;
+            if (elevDeg >= 0) {
+                verticalOffset = - (elevDeg / 90) * maxHeight;
+            } else {
+                verticalOffset = (Math.min(-elevDeg, 90) / 90) * (maxHeight * 0.6);
+            }
+            let sunY = observerY + verticalOffset;
+            sunY = Math.min(Math.max(sunY, 40), canvas.height - 30);
+            
+            // 根据方位角决定水平位置
+            const azRad = degToRad(azDeg);
+            const leftRightFactor = -Math.sin(azRad);
+            const horizontalRadius = 210;
+            let sunX = observerX + leftRightFactor * horizontalRadius;
+            sunX = Math.min(Math.max(sunX, 45), canvas.width - 45);
+            
+            const isAboveHorizon = elevDeg > 0;
+            
+            // 虚线连接太阳与观察者
+            ctx.beginPath();
+            ctx.moveTo(sunX, sunY);
+            ctx.lineTo(observerX, observerY-12);
+            ctx.setLineDash([21, 12]);
+            ctx.strokeStyle = isAboveHorizon ? "#ffbb55cc" : "#aaccdd88";
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // 太阳
+            let sunGrd = ctx.createRadialGradient(sunX-5, sunY-5, 8, sunX, sunY, 22);
+            if(isAboveHorizon){
+                sunGrd.addColorStop(0, "#ffdd77");
+                sunGrd.addColorStop(1, "#ffaa33");
+            } else {
+                sunGrd.addColorStop(0, "#aaccee");
+                sunGrd.addColorStop(1, "#6688aa");
+            }
+            ctx.fillStyle = sunGrd;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 20, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = isAboveHorizon ? "#ffdd99" : "#cceeff";
+            ctx.beginPath();
+            ctx.arc(sunX-3, sunY-3, 5, 0, Math.PI*2);
+            ctx.fill();
+            
+            if(isAboveHorizon){
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = "#ffaa55";
+                ctx.beginPath();
+                ctx.arc(sunX, sunY, 25, 0, Math.PI*2);
+                ctx.fillStyle = "#ffaa3322";
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+            
+            // 显示高度角数值
+            ctx.font = "bold 14px 'Segoe UI'";
+            const elevDisplay = `${elevDeg.toFixed(1)}°`;
+            const elevWidth = ctx.measureText(elevDisplay).width;
+            let labelX = sunX + 12;
+            let labelY = sunY - 15;
+            if (labelX + elevWidth > canvas.width - 10) labelX = sunX - elevWidth - 12;
+            if (labelY < 20) labelY = sunY + 25;
+            ctx.fillStyle = "rgba(0,0,0,0.6)";
+            ctx.fillRect(labelX-4, labelY-16, elevWidth+10, 20);
+            ctx.fillStyle = "#FFE5B4";
+            ctx.fillText(elevDisplay, labelX, labelY-4);
+            
+            // 赤纬、时角、方向文字
+            ctx.font = "bold 18px 'Segoe UI'";
+            const infoText = `赤纬 δ = ${decDeg.toFixed(1)}°  |  时角 ω = ${hourAngleDeg.toFixed(0)}°`;
+            const infoWidth = ctx.measureText(infoText).width;
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillText(infoText, (canvas.width - infoWidth) / 2, horizonY + 28);
+            
+            const dirText = "← 东  /  西 →";
+            const dirWidth = ctx.measureText(dirText).width;
+            ctx.font = "18px 'Segoe UI'";
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillText(dirText, (canvas.width - dirWidth) / 2, horizonY + 58);
+            
+            ctx.font = "bold 12px 'Segoe UI'";
+            ctx.fillStyle = "#f6e5b9";
+            ctx.fillText("观测者", observerX + 20, observerY - 16);
+            
+            // 刻度标记
+            for(let ang = 0; ang <= 90; ang+=15) {
+                const rad = degToRad(ang);
+                const markX = observerX + Math.cos(rad) * 80;
+                const markY = observerY - Math.sin(rad) * 80;
+                ctx.beginPath();
+                ctx.moveTo(markX, markY);
+                ctx.lineTo(observerX + Math.cos(rad) * 70, observerY - Math.sin(rad) * 70);
+                ctx.strokeStyle = "#A68B5C";
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+                if(ang % 30 === 0 && ang>0){
+                    ctx.fillStyle = "#2B2E2A";
+                    ctx.font = "10px monospace";
+                    ctx.fillText(ang+"°", markX-10, markY-8);
+                    ctx.fillStyle = "#FFE9BF";
+                    ctx.fillText(ang+"°", markX-11, markY-9);
+                    ctx.fillStyle = "#6F4F2E";
+                    ctx.fillText(ang+"°", markX-10, markY-8);
+                }
+            }
+        }
+        
+        function bindEvents(){
+            latSlider.addEventListener('input', (e) => {
+                currentLat = parseFloat(e.target.value);
+                updateAll();
+            });
+            daySlider.addEventListener('input', (e) => {
+                currentDay = parseInt(e.target.value);
+                updateAll();
+            });
+            hourSlider.addEventListener('input', (e) => {
+                currentHour = parseFloat(e.target.value);
+                updateAll();
+            });
+            resetBtn.addEventListener('click', () => {
+                currentLat = 40;
+                currentDay = 80;
+                currentHour = 12.0;
+                latSlider.value = currentLat;
+                daySlider.value = currentDay;
+                hourSlider.value = currentHour;
+                updateAll();
+            });
+        }
+        
+        function init() {
+            bindEvents();
+            updateAll();
+        }
+        
+        init();
+    })();
+</script>
+</body>
+</html>
